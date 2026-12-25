@@ -1,3 +1,4 @@
+import { NAMES } from './names.js';
 /** Nine Indian scripts have 128 places each in Unicode, one block after another, with the same letter at the same place. */
 export const GROUND = 0x900, ROOMS = 128, FIRST = 0x05, LAST = 0x4d, END = -1;
 export const FLOORS = [['Devanagari', 'Hindi, Marathi, Nepali'], ['Bengali', 'Bengali, Assamese'], ['Gurmukhi', 'Punjabi'], ['Gujarati', 'Gujarati'], ['Odia', 'Odia'], ['Tamil', 'Tamil'], ['Telugu', 'Telugu'], ['Kannada', 'Kannada'], ['Malayalam', 'Malayalam']].map(([name, used], floor) => ({ name, used, floor }));
@@ -10,14 +11,20 @@ const NEXT = { 0x16: [0x15], 0x17: [0x15], 0x18: [0x17], 0x1b: [0x1a], 0x1d: [0x
 function ask(floor, room) { if (lived(floor, room)) return [room]; const to = NEXT[room]; return to ? to.flatMap((r) => ask(floor, r)) : null; }
 /** The nasal that belongs with the next consonant. Tamil writes it out instead of using a dot. */
 const nasal = (r) => (r >= 0x15 && r <= 0x19 ? 0x19 : r >= 0x1a && r <= 0x1e ? 0x1e : r >= 0x1f && r <= 0x23 ? 0x23 : r >= 0x24 && r <= 0x28 ? 0x28 : 0x2e);
+const SHORT = { 0x0f: 0x0e, 0x13: 0x12, 0x47: 0x46, 0x4b: 0x4a };
 /** Spelling habits that a shift by 128 cannot know. Gives the rooms to use instead, or null. */
 function habit(rooms, i, floor) {
   const r = rooms[i], before = rooms[i - 1], after = rooms[i + 1], then = rooms[i + 2], inside = typeof before === 'number' && before !== END;
   if (floor === 1 && r === 0x2f && inside && before !== HALT) return [0x2f, 0x3c]; // Bengali has a second ya, with a dot, inside words
+  if (floor === 4 && r === 0x2f && inside) return [0x5f]; // and so does Odia
+  if (floor === 4 && r === 0x35) return [before === HALT ? 0x71 : 0x2c]; // Odia says b for v, and has a w for after a consonant
+  if (floor > 4 && SHORT[r] && ((after === DOT && consonant(then)) || (consonant(after) && then === HALT && rooms[i + 3] === after))) return [SHORT[r]]; // the south keeps a short e and o, as in Reddy
   if (floor === 2) { // Punjabi has its own nasal and doubling marks, and rarely joins letters
     if (r === DOT && (consonant(before) || [0x05, 0x07, 0x09, 0x0a, 0x3f, 0x41, 0x42].includes(before))) return [0x70];
+    if (r === 0x0b) return [0x30, 0x3f]; if (r === 0x43) return [HALT, 0x30, 0x3f]; // ri, not ru
+    if (consonant(r) && after === HALT && then === r && [0x3e, 0x40, 0x47, 0x48, 0x4b, 0x4c].includes(before)) return [];
     if (consonant(r) && after === HALT && then === r) return [[0x19, 0x1e, 0x23, 0x28, 0x2e].includes(r) ? 0x70 : 0x71];
-    if (r === HALT && consonant(after) && ![0x30, 0x35, 0x39].includes(after)) return [];
+    if (r === HALT && consonant(after) && ![0x30, 0x39].includes(after)) return [];
     if (r === HALT && before === after) return [];
   }
   if (floor === 5) { // Tamil writes its nasals out, and has two letters for n
@@ -47,10 +54,9 @@ function native(word) {
 }
 const VOWEL = { aa: [0x06, 0x3e], a: [0x05, null], ii: [0x08, 0x40], ee: [0x08, 0x40], i: [0x07, 0x3f], uu: [0x0a, 0x42], oo: [0x0a, 0x42], u: [0x09, 0x41], e: [0x0f, 0x47], ai: [0x10, 0x48], o: [0x13, 0x4b], au: [0x14, 0x4c], ou: [0x14, 0x4c] };
 const CONS = { ksh: [0x15, HALT, 0x37], chh: [0x1b], kh: [0x16], gh: [0x18], ch: [0x1a], jh: [0x1d], Th: [0x20], Dh: [0x22], th: [0x25], dh: [0x27], ph: [0x2b], bh: [0x2d], sh: [0x36], zh: [0x34], ck: [0x15], k: [0x15], c: [0x15], q: [0x15], g: [0x17], j: [0x1c], z: [0x1c], T: [0x1f], D: [0x21], N: [0x23], t: [0x24], d: [0x26], n: [0x28], f: [0x2b], p: [0x2a], b: [0x2c], m: [0x2e], y: [0x2f], r: [0x30], L: [0x33], l: [0x32], v: [0x35], w: [0x35], S: [0x37], s: [0x38], h: [0x39], x: [0x15, HALT, 0x38] };
-const KNOWN = { namaste: 'नमस्ते', namaskar: 'नमस्कार', chai: 'चाय', mumbai: 'मुंबई', bengaluru: 'बेंगलुरु', ganga: 'गंगा', bharat: 'भारत', delhi: 'दिल्ली', india: 'इंडिया', idli: 'इडली', dosa: 'दोसा', mysuru: 'मैसूरु', kolkata: 'कोलकाता', krishna: 'कृष्णा', lakshmi: 'लक्ष्मी', chennai: 'चेन्नै' };
 /** Guess the letters from an English spelling. English does not say which t, or how long an a is, so this can only guess. */
 function english(word) {
-  if (KNOWN[word.toLowerCase()]) return native(KNOWN[word.toLowerCase()]); let w = /^[A-Z][^A-Z]*$/.test(word) || word === word.toUpperCase() ? word.toLowerCase() : word; const out = []; let open = false, i = 0;
+  const known = NAMES.get(word.toLowerCase()); if (known) return native(known); let w = /^[A-Z][^A-Z]*$/.test(word) || word === word.toUpperCase() ? word.toLowerCase() : word; const out = []; let open = false, i = 0;
   while (i < w.length) {
     const v = [2, 1].map((n) => w.slice(i, i + n)).find((s) => VOWEL[s]); if (v) { const end = i + v.length === w.length, [alone, sign] = VOWEL[v === 'a' && end && open ? 'aa' : v]; if (!open) out.push(alone); else if (sign) out.push(sign); open = false; i += v.length; continue; }
     const c = [3, 2, 1].map((n) => w.slice(i, i + n)).find((s) => CONS[s]); if (!c) { out.push(w[i]); open = false; i++; continue; }

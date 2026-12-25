@@ -19,8 +19,8 @@ Type a name. The lift goes up and paints it on every floor.
 - A word becomes a list of room numbers. Going up a floor adds 128.
 - `\p{Assigned}` in a regular expression asks the browser which rooms have somebody in them. The empty ones are drawn as bricked-up windows.
 - If a room is empty, it knocks next door and takes the closest sound. Tamil has one letter for ka, kha, ga and gha, so all four end up at the same door.
-- A few spelling habits are handled by hand: Punjabi's own nasal and doubling marks, the two Tamil letters for n, the second Bengali ya, and the closed endings of Malayalam.
-- English letters are read with a small table of guesses.
+- A few spelling habits are handled by hand: Punjabi's own nasal and doubling marks, the two Tamil letters for n, the second ya of Bengali and Odia, the short e and o of the south, and the closed endings of Malayalam.
+- About 280 common names are spelled out in a list. Any other English letters are read with a small table of guesses.
 
 No libraries and no build step. The browser does the hard part, which is joining the letters up.
 
@@ -49,7 +49,7 @@ npm start
 npm test
 ```
 
-Then open http://localhost:4194. Nine tests.
+Then open http://localhost:4194. Ten tests.
 
 ## Read
 
