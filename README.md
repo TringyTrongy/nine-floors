@@ -20,7 +20,7 @@ Type a name. The lift goes up and paints it on every floor.
 - `\p{Assigned}` in a regular expression asks the browser which rooms have somebody in them. The empty ones are drawn as bricked-up windows.
 - If a room is empty, it knocks next door and takes the closest sound. Tamil has one letter for ka, kha, ga and gha, so all four end up at the same door.
 - A few spelling habits are handled by hand: Punjabi's own nasal and doubling marks, the two Tamil letters for n, the second ya of Bengali and Odia, the short e and o of the south, and the closed endings of Malayalam.
-- About 280 common names are spelled out in a list. Any other English letters are read with a small table of guesses.
+- About 350 common names are spelled out in a list. Any other English letters are read with a small table of guesses.
 
 No libraries and no build step. The browser does the hard part, which is joining the letters up.
 
@@ -37,7 +37,8 @@ No libraries and no build step. The browser does the hard part, which is joining
 
 - It is a trick with numbers, not a translator. Every script has more spelling habits than the ones above.
 - English spelling hides things. “Tara” does not say which t, or how long each a is. Type the name in a script you know to get a better result.
-- Hindi drops the vowel at the end of a word and Odia keeps it. I close the word on the top four floors, and leave it alone below.
+- Hindi drops the vowel at the end of a word and Odia keeps it. I close such words on the top four floors, unless they end in a cluster.
+- A word already written in a script is left exactly as it is on that floor.
 - The same room is not always the same sound. Bengali says its first vowel closer to “o”.
 - Nobody who reads all nine has checked this. If your script looks wrong, please open an issue.
 - Sinhala and others have blocks too, but do not keep to the same plan.
