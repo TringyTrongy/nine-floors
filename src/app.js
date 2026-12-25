@@ -1,0 +1,29 @@
+import { FLOORS, FIRST, LAST, GROUND, ROOMS, letter, lived, code, write, read } from './rooms.js';
+const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)'), box = $('floors'), signs = [], rows = []; let rooms = [], at = 0, room = null, run = 0;
+const make = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+for (const f of [...FLOORS].reverse()) {
+  const el = make('li', `floor f${f.floor}`), b = make('button', 'sign'), name = make('span', 'name'), who = make('span', 'who', f.name), plus = make('span', 'plus', f.floor ? `+${f.floor * ROOMS}` : ''), win = make('div', 'windows'); b.type = 'button'; b.append(who, name, plus); win.setAttribute('aria-hidden', 'true'); b.onclick = () => { stop(); call(f.floor); };
+  for (let r = FIRST; r <= LAST; r++) { const w = make('i', lived(f.floor, r) ? '' : 'brick'); w.dataset.room = r; w.dataset.floor = f.floor; win.append(w); } el.append(b, win); box.append(el); signs[f.floor] = name; rows[f.floor] = [...win.children];
+}
+/** Paint one floor's sign and light its windows. */
+function paint(k) { const parts = write(rooms, k); signs[k].textContent = parts.map((p) => p.text).join('') || '\u00a0'; signs[k].lang = ['hi', 'bn', 'pa', 'gu', 'or', 'ta', 'te', 'kn', 'ml'][k]; fit(k); const asked = new Set(parts.map((p) => p.room)), got = new Set(parts.flatMap((p) => p.got ?? [])); rows[k].forEach((w, i) => { const r = FIRST + i; w.classList.toggle('lit', got.has(r)); w.classList.toggle('knock', asked.has(r) && !lived(k, r)); }); }
+function fit(k) { const s = signs[k], b = s.parentElement; s.style.fontSize = ''; const c = getComputedStyle(b).gridTemplateColumns.split(' ').map(parseFloat)[1], most = parseFloat(getComputedStyle(s).fontSize), wide = s.getBoundingClientRect().width; if (wide > c) s.style.fontSize = `${Math.max(11, most * c / wide)}px`; }
+/** Send the lift to a floor and say who lives there. */
+function call(k, quiet) { at = k; $('car').style.setProperty('--at', k); $('car').textContent = k || 'G'; box.querySelectorAll('.floor').forEach((e) => e.classList.toggle('here', e.classList.contains(`f${k}`))); box.querySelectorAll('.sign').forEach((b, i) => b.setAttribute('aria-pressed', 8 - i === k)); if (!quiet) tell(); }
+function tell() {
+  const f = FLOORS[at], parts = write(rooms, at); $('where').textContent = `${at ? `Floor ${at}` : 'Ground floor'}: ${f.name}`; const list = $('list'); list.textContent = '';
+  for (const p of parts) { if (p.room === null) continue; const li = make('li', p.how), b = make('button', ''); b.type = 'button'; b.append(make('b', '', p.got.length ? p.text.replace(/^(?=\p{M})/u, '\u25cc') : '–'), make('span', '', `Room ${p.room}`)); const n = p.how === 'next' ? `Empty. ${p.got.length > 1 ? `Made from rooms ${p.got.join(', ')}` : `Next door, ${p.got[0]}`}` : p.how === 'none' ? 'Empty' : p.how === 'own' ? (p.got.length ? `Written with ${p.got.join(' + ')} here` : 'Left out here') : ''; if (n) b.append(make('em', '', n)); b.setAttribute('aria-pressed', p.room === room); b.onclick = () => choose(p.room === room ? null : p.room); li.append(b); list.append(li); }
+  const r = room ?? parts.find((p) => p.room !== null && !p.how)?.room; $('sum').textContent = r == null ? '' : `${GROUND} + ${at} × ${ROOMS} + ${r} = ${code(at, r)}`; $('sumsay').textContent = r == null ? '' : lived(at, r) ? `is ${letter(at, r).replace(/^(?=\p{M})/u, '\u25cc')} in Unicode.` : 'is an empty room.'; $('copy').disabled = !rooms.length; $('copy').textContent = `Copy the ${f.name}`;
+}
+/** Follow one room up the whole building. */
+function choose(r) { room = r; const p = $('pipe'); p.hidden = r === null || r < FIRST || r > LAST; if (!p.hidden) p.style.setProperty('--x', (r - FIRST + 0.5) / (LAST - FIRST + 1)); rows.forEach((row) => row.forEach((w) => w.classList.toggle('on', +w.dataset.room === r))); $('column').textContent = r === null ? '' : `Room ${r} on every floor: ${FLOORS.map((f) => (lived(f.floor, r) ? letter(f.floor, r).replace(/^(?=\p{M})/u, '\u25cc') : 'empty')).join('  ')}`; tell(); }
+function stop() { clearTimeout(run); FLOORS.forEach((f) => { signs[f.floor].parentElement.classList.remove('wet'); paint(f.floor); }); }
+/** The lift goes up and each sign is painted as it passes. */
+function ride() { clearTimeout(run); if (still.matches) { stop(); call(at); return; } let k = 0; const up = () => { paint(k); const b = signs[k].parentElement; b.classList.remove('wet'); void b.offsetWidth; b.classList.add('wet'); call(k, k < 8); if (++k < 9) run = setTimeout(up, 190); }; FLOORS.forEach((f) => { signs[f.floor].textContent = '\u00a0'; rows[f.floor].forEach((w) => w.classList.remove('lit', 'knock')); }); up(); }
+function set(text, slow) { rooms = read(text); choose(null); if (slow) ride(); else { stop(); call(at); } $('oops').textContent = rooms.some((r) => typeof r === 'string' && /\p{L}/u.test(r)) ? 'Some of those letters are not in this building.' : ''; }
+$('word').oninput = () => set($('word').value, false); $('form').onsubmit = (e) => { e.preventDefault(); set($('word').value, true); $('word').blur(); };
+document.querySelectorAll('[data-word]').forEach((b) => (b.onclick = () => { $('word').value = b.dataset.word; set(b.dataset.word, true); }));
+box.addEventListener('click', (e) => { const r = e.target.dataset?.room; if (r) { stop(); call(+e.target.dataset.floor, true); choose(+r); } });
+$('copy').onclick = async () => { const t = write(rooms, at).map((p) => p.text).join(''); try { await navigator.clipboard.writeText(t); $('done').textContent = 'Copied.'; } catch { $('done').textContent = `Could not copy. Here it is: ${t}`; } setTimeout(() => ($('done').textContent = ''), 4000); };
+new ResizeObserver(() => FLOORS.forEach((f) => fit(f.floor))).observe(box); document.fonts?.ready.then(() => FLOORS.forEach((f) => fit(f.floor)));
+set($('word').value, true);
